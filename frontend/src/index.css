@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+
+@layer base {
+  body {
+    @apply bg-white text-slate-900 antialiased;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+}
+
+/* Classes reutilizáveis: em vez de repetir várias classes do Tailwind em todo
+   campo e botão, escrevemos só className="input" ou className="btn-primary" */
+@layer components {
+  .label {
+    @apply mb-2 block text-sm font-medium text-slate-700;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 focus:outline-none;
+  }
+
+  .btn-primary {
+    @apply rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700;
+  }
+
+  .btn-secondary {
+    @apply rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100;
+  }
+}
