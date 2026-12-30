@@ -1,0 +1,15 @@
+# Sobe o PostgreSQL num container. Rode na pasta backend: docker compose up -d
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tarefas
+    ports:
+      - '127.0.0.1:5432:5432' # só este computador acessa o banco
+    volumes:
+      - pgdata:/var/lib/postgresql # os dados continuam salvos mesmo se o container parar
+
+volumes:
+  pgdata:

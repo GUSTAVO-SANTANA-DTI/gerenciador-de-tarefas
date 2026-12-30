@@ -9,17 +9,24 @@ progresso, prioridade, link, descrição e impedimento.
 
 ```
 projetofinal/
-  frontend/   React + TypeScript + Tailwind (pronto, usando dados de exemplo)
-  backend/    Node.js + Express + Prisma + PostgreSQL (próxima etapa)
+  frontend/   React + TypeScript + Tailwind
+  backend/    Node.js + Express + Prisma + PostgreSQL
   docs/       documentação do projeto
 ```
 
 ## Como rodar
 
+Precisa de **Node.js 24** e **Docker Desktop**. Use dois terminais:
+
 ```bash
+# Terminal 1 — API (na primeira vez, siga o passo a passo do backend/README.md)
+cd backend
+docker compose up -d
+npm run dev
+
+# Terminal 2 — telas
 cd frontend
-npm install
 npm run dev     # abre em http://localhost:5173
 ```
 
-Entre com a conta de demonstração: **demo@email.com** / **12345678**.
+Depois de rodar `npm run db:seed` no backend, entre com **demo@email.com** / **12345678**.

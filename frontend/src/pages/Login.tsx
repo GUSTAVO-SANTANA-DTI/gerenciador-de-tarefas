@@ -93,11 +93,6 @@ export default function Login() {
       >
         {isRegister ? 'Já tenho conta' : 'Criar uma conta'}
       </button>
-
-      {/* Temporário: conta para testar enquanto o backend não existe */}
-      <p className="mt-10 text-center text-xs text-slate-400">
-        Conta de teste: demo@email.com / 12345678
-      </p>
     </div>
   )
 }

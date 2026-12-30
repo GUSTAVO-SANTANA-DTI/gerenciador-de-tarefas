@@ -1,37 +1,13 @@
-// Funções que conversam com o backend.
-//
-// ⚠️ O backend ainda não existe. Por enquanto, os dados ficam salvos no próprio
-// navegador (localStorage), fingindo ser o banco de dados. Quando a API ficar
-// pronta, só este arquivo muda: cada função passa a usar fetch() na rota que
-// está no comentário acima dela.
+// Funções que conversam com o backend (a API).
+// As telas só chamam estas funções e não sabem como a comunicação acontece.
 
 import type { Task, TaskInput, User } from './types'
-import { toDateString } from './utils'
 
-// ---------- Banco de dados simulado ----------
-
-type Database = {
-  users: (User & { password: string })[]
-  tasks: Task[]
-}
-
-function loadDatabase(): Database {
-  const saved = localStorage.getItem('db')
-  if (saved) return JSON.parse(saved)
-
-  // Primeira vez: cria os dados de exemplo
-  const db = createExampleData()
-  saveDatabase(db)
-  return db
-}
-
-function saveDatabase(db: Database) {
-  localStorage.setItem('db', JSON.stringify(db))
-}
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3333/api'
 
 // ---------- Usuário logado ----------
 
-// O usuário logado fica salvo no navegador. null = ninguém logado.
+// O usuário logado e o token ficam salvos no navegador. null = ninguém logado.
 export function getUser(): User | null {
   const saved = localStorage.getItem('user')
   return saved ? JSON.parse(saved) : null
@@ -42,138 +18,75 @@ export function logout() {
   localStorage.removeItem('user')
 }
 
-function saveLogin(user: User) {
-  localStorage.setItem('token', 'token-de-teste') // o backend vai devolver um token JWT de verdade
+function saveLogin(token: string, user: User) {
+  localStorage.setItem('token', token)
   localStorage.setItem('user', JSON.stringify(user))
 }
 
-function loggedUserId(): string {
-  const user = getUser()
-  if (!user) throw new Error('Faça login novamente.')
-  return user.id
+// ---------- Requisição ----------
+
+// Chama a API já com o token e devolve a resposta. Se der erro, lança a mensagem da API.
+async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const token = localStorage.getItem('token')
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  let response: Response
+  try {
+    response = await fetch(API_URL + path, { method, headers, body: JSON.stringify(body) })
+  } catch {
+    throw new Error('Não foi possível conectar ao servidor.')
+  }
+
+  // Estava logado e a API recusou o token (expirou)? Sai e volta para o login.
+  if (response.status === 401 && getUser()) {
+    logout()
+    window.location.assign('/login')
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.message ?? 'Algo deu errado. Tente de novo.')
+  }
+
+  // 204 = deu certo, mas não tem corpo (é o caso do DELETE)
+  return response.status === 204 ? (undefined as T) : response.json()
 }
 
 // ---------- Login e cadastro ----------
 
-// POST /api/auth/login
-export async function login(email: string, password: string): Promise<User> {
-  const db = loadDatabase()
-  const found = db.users.find((user) => user.email === email && user.password === password)
-  if (!found) throw new Error('E-mail ou senha inválidos.')
+type LoginResponse = { token: string; user: User }
 
-  const user = { id: found.id, name: found.name, email: found.email } // sem a senha
-  saveLogin(user)
-  return user
+export async function login(email: string, password: string): Promise<User> {
+  const data = await request<LoginResponse>('/auth/login', 'POST', { email, password })
+  saveLogin(data.token, data.user)
+  return data.user
 }
 
-// POST /api/auth/register
 export async function register(name: string, email: string, password: string): Promise<User> {
-  const db = loadDatabase()
-  if (db.users.some((user) => user.email === email)) {
-    throw new Error('Este e-mail já está cadastrado.')
-  }
-
-  const user = { id: crypto.randomUUID(), name, email }
-  db.users.push({ ...user, password })
-  saveDatabase(db)
-  saveLogin(user)
-  return user
+  const data = await request<LoginResponse>('/auth/register', 'POST', { name, email, password })
+  saveLogin(data.token, data.user)
+  return data.user
 }
 
 // ---------- Tarefas ----------
 
-// GET /api/tasks?month=2026-12
-export async function listTasks(month: string): Promise<Task[]> {
-  const userId = loggedUserId()
-  return loadDatabase()
-    .tasks.filter((task) => task.userId === userId && task.startDate.startsWith(month))
-    .sort((a, b) => a.startDate.localeCompare(b.startDate))
+export function listTasks(month: string) {
+  return request<Task[]>(`/tasks?month=${encodeURIComponent(month)}`)
 }
 
-// GET /api/tasks/:id
-export async function getTask(id: string): Promise<Task> {
-  const userId = loggedUserId()
-  const task = loadDatabase().tasks.find((task) => task.id === id && task.userId === userId)
-  if (!task) throw new Error('Tarefa não encontrada.')
-  return task
+export function getTask(id: string) {
+  return request<Task>(`/tasks/${encodeURIComponent(id)}`)
 }
 
-// POST /api/tasks
-export async function createTask(input: TaskInput): Promise<Task> {
-  const db = loadDatabase()
-  const task = { ...clean(input), id: crypto.randomUUID(), userId: loggedUserId() }
-  db.tasks.push(task)
-  saveDatabase(db)
-  return task
+export function createTask(input: TaskInput) {
+  return request<Task>('/tasks', 'POST', input)
 }
 
-// PUT /api/tasks/:id
-export async function updateTask(id: string, input: TaskInput): Promise<Task> {
-  const task = await getTask(id) // confere se a tarefa existe e é do usuário
-  const updated = { ...task, ...clean(input) }
-  const db = loadDatabase()
-  db.tasks = db.tasks.map((item) => (item.id === id ? updated : item))
-  saveDatabase(db)
-  return updated
+export function updateTask(id: string, input: TaskInput) {
+  return request<Task>(`/tasks/${encodeURIComponent(id)}`, 'PUT', input)
 }
 
-// DELETE /api/tasks/:id
-export async function deleteTask(id: string): Promise<void> {
-  await getTask(id) // confere se a tarefa existe e é do usuário
-  const db = loadDatabase()
-  db.tasks = db.tasks.filter((task) => task.id !== id)
-  saveDatabase(db)
-}
-
-// Tira espaços sobrando e salva campos opcionais vazios como null
-function clean(input: TaskInput): TaskInput {
-  return {
-    ...input,
-    title: input.title.trim(),
-    link: input.link?.trim() || null,
-    description: input.description?.trim() || null,
-    impediment: input.impediment?.trim() || null,
-  }
-}
-
-// ---------- Dados de exemplo ----------
-
-function createExampleData(): Database {
-  // Data a partir de hoje: day(-3) = 3 dias atrás
-  function day(offset: number) {
-    const date = new Date()
-    date.setDate(date.getDate() + offset)
-    return toDateString(date)
-  }
-
-  function exampleTask(title: string, start: number, due: number, progress: number): Task {
-    return {
-      id: crypto.randomUUID(),
-      userId: 'demo',
-      title,
-      startDate: day(start),
-      dueDate: day(due),
-      progress,
-      priority: 'MEDIUM',
-      link: null,
-      description: null,
-      impediment: null,
-    }
-  }
-
-  return {
-    users: [{ id: 'demo', name: 'Usuário Demo', email: 'demo@email.com', password: '12345678' }],
-    tasks: [
-      { ...exampleTask('Criar CRUD de medicamentos', -6, 3, 80), link: 'https://github.com/' },
-      {
-        ...exampleTask('Corrigir cálculo de desconto no carrinho', -3, 5, 40),
-        priority: 'HIGH',
-        impediment: 'Aguardando o PO confirmar a regra de desconto.',
-      },
-      exampleTask('Testar fluxo de login e recuperação de senha', -4, 1, 30),
-      exampleTask('Configurar pipeline de deploy', -7, 4, 60),
-      exampleTask('Paginação na listagem de pacientes', -12, -8, 100),
-      exampleTask('Tela de cadastro de pacientes', -40, -33, 100),
-    ],
-  }
+export function deleteTask(id: string) {
+  return request<void>(`/tasks/${encodeURIComponent(id)}`, 'DELETE')
 }

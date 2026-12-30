@@ -31,3 +31,6 @@ coverage
 .env
 .env.*
 !.env.example
+
+# Cliente do Prisma (é gerado pelo "prisma generate", não precisa ir para o Git)
+backend/src/generated

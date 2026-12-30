@@ -2,8 +2,7 @@
 
 React + TypeScript + Vite + Tailwind CSS + React Router.
 
-> Enquanto o backend não existe, os dados ficam salvos no `localStorage` do navegador
-> (veja [src/api.ts](src/api.ts)). Conta de teste: **demo@email.com** / **12345678**.
+Os dados vêm da API do [backend](../backend/README.md), então ele precisa estar rodando.
 
 ## Começando
 
@@ -11,6 +10,8 @@ React + TypeScript + Vite + Tailwind CSS + React Router.
 npm install     # só na primeira vez
 npm run dev     # abre em http://localhost:5173
 ```
+
+A API é chamada em `http://localhost:3333/api`. Para usar outro endereço, copie o `.env.example` para `.env` e mude o `VITE_API_URL`.
 
 ## Scripts
 
@@ -32,7 +33,7 @@ src/
     Login.tsx       login e cadastro na mesma tela
     Tasks.tsx       lista de tarefas do mês
     TaskForm.tsx    criar e editar tarefa
-  api.ts            todas as funções de dados (login, listTasks, createTask...)
+  api.ts            todas as chamadas à API (login, listTasks, createTask...)
   types.ts          tipos User e Task
   utils.ts          datas, meses e validação da tarefa
   utils.test.ts     testes das funções de utils.ts
@@ -43,9 +44,9 @@ src/
 
 ```
 Tela (ex.: Tasks.tsx)
-  └─ chama listTasks(month)       ← api.ts
-        └─ hoje: lê do localStorage
-        └─ depois: fetch('http://localhost:3333/api/tasks?month=...')
+  └─ chama listTasks(month)                       ← api.ts
+        └─ fetch('http://localhost:3333/api/tasks?month=...')  com o token
+              └─ backend confere o token e busca no banco
 ```
 
-As telas não sabem de onde os dados vêm. Quando o backend ficar pronto, só o `api.ts` muda.
+As telas não sabem como a API é chamada: tudo isso fica no `api.ts`.

@@ -54,8 +54,12 @@ export default function TaskForm() {
 
   async function handleDelete() {
     if (!id || !confirm('Excluir esta tarefa?')) return
-    await deleteTask(id)
-    navigate(`/?month=${form.startDate.slice(0, 7)}`)
+    try {
+      await deleteTask(id)
+      navigate(`/?month=${form.startDate.slice(0, 7)}`)
+    } catch (err) {
+      setError((err as Error).message)
+    }
   }
 
   if (isLoading) return <p className="text-slate-400">Carregando...</p>
